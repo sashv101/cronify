@@ -262,6 +262,7 @@
 </style>
 </head>
 <body>
+<div id="errorBanner" style="display:none; position:fixed; top:0; left:0; right:0; z-index:9999; background:#d3453f; color:white; font-family:'JetBrains Mono',monospace; font-size:12.5px; padding:10px 16px;"></div>
 <div class="shell">
 
   <!-- Sidebar -->
@@ -445,12 +446,77 @@
   </div>
 </div>
 
-<script src="cron-lib.js"></script>
 <script>
+window.addEventListener('error', function(e){
+  const b = document.getElementById('errorBanner');
+  if(!b) return;
+  b.style.display = 'block';
+  b.textContent = 'Something broke: ' + e.message + ' (line ' + e.lineno + ') — sidebar/controls may not work until this is fixed.';
+});
+
 const dowShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dowFullNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const monShort = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const { pad, ordinal, buildCronFields, cronString, computeNextRuns } = CronLib;
+/* ---------- inlined cron logic (kept in sync with cron-lib.js, which the
+   test suite uses directly — duplicated here on purpose so this page has
+   zero external script dependencies and can't be broken by a missing/
+   mis-cached file) ---------- */
+function pad(n){ return n.toString().padStart(2,'0'); }
+function ordinal(n){ const s=['th','st','nd','rd'], v=n%100; return s[(v-20)%10]||s[v]||s[0]; }
+function buildCronFields(st){
+  let min, hour, dom='*', mon='*', dow='*';
+  if(st.repeat === 'once' && st.onceDate){
+    const d = new Date(st.onceDate + 'T00:00:00');
+    min = String(st.min); hour = String(st.hour);
+    dom = String(d.getDate()); mon = String(d.getMonth()+1); dow='*';
+    return {min,hour,dom,mon,dow};
+  }
+  min = st.minMode==='every' ? (st.minN<=1 ? '*' : `*/${st.minN}`) : String(st.min);
+  hour = st.hourMode==='every' ? '*' : String(st.hour);
+  switch(st.repeat){
+    case 'day': dow='*'; break;
+    case 'weekdays': dow='1-5'; break;
+    case 'weekends': dow='0,6'; break;
+    case 'monday': dow='1'; break;
+    case 'custom': dow = st.customDays && st.customDays.length ? [...st.customDays].sort().join(',') : '*'; break;
+    case 'monthly': dom = String(st.dom); dow='*'; break;
+    default: break;
+  }
+  return {min,hour,dom,mon,dow};
+}
+function cronString(f){ return `${f.min} ${f.hour} ${f.dom} ${f.mon} ${f.dow}`; }
+function matchesField(fieldVal, actual){
+  if(fieldVal === '*') return true;
+  if(fieldVal.includes(',')) return fieldVal.split(',').map(Number).includes(actual);
+  if(fieldVal.includes('-')){ const [a,b]=fieldVal.split('-').map(Number); return actual>=a && actual<=b; }
+  if(fieldVal.startsWith('*/')){ const n=parseInt(fieldVal.slice(2),10); return actual % n === 0; }
+  return parseInt(fieldVal,10) === actual;
+}
+function computeNextRuns(fields, count, fromDate, repeatType, onceDate, hour, min){
+  const results = [];
+  if(repeatType === 'once'){
+    if(onceDate){
+      const d = new Date(onceDate + 'T00:00:00');
+      d.setHours(hour, min, 0, 0);
+      if(d > fromDate) results.push(d);
+    }
+    return results;
+  }
+  let t = new Date(fromDate);
+  t.setSeconds(0,0);
+  t.setMinutes(t.getMinutes()+1);
+  let guard = 0;
+  const maxGuard = 60*24*370;
+  while(results.length < count && guard < maxGuard){
+    const m = t.getMinutes(), h = t.getHours(), dom = t.getDate(), mo = t.getMonth()+1, dw = t.getDay();
+    if(matchesField(fields.min,m) && matchesField(fields.hour,h) && matchesField(fields.dom,dom) && matchesField(fields.mon,mo) && matchesField(fields.dow,dw)){
+      results.push(new Date(t));
+    }
+    t.setMinutes(t.getMinutes()+1);
+    guard++;
+  }
+  return results;
+}
 
 const state = {
   hourMode:'at', hour:10,
