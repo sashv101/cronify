@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cronify — Visual Cron Builder</title>
+<meta name="description" content="Build and verify crontab schedules visually — pick a time and a repeat pattern, get the cron expression and next run times, no field-memorizing required.">
+<meta property="og:title" content="Cronify — Visual Cron Builder">
+<meta property="og:description" content="Set the time, choose a rhythm, copy the cron expression.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%236a5cf0'/%3E%3Cline x1='50' y1='50' x2='50' y2='24' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3Cline x1='50' y1='50' x2='68' y2='58' stroke='white' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f4fa;
+    --card:#ffffff;
+    --border:#e8e8f0;
+    --text:#15161f;
+    --text-2:#6b6f80;
+    --text-3:#9a9db0;
+    --accent:#6a5cf0;
+    --accent-dark:#5646e0;
+    --accent-light:#efecfe;
+    --dark-box:#15161f;
+    --green:#1fae6b;
+    --green-bg:#e8f8f0;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .shell{ display:flex; min-height:100vh; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:236px;
+    background:var(--card);
+    border-right:1px solid var(--border);
+    padding:22px 16px;
+    display:flex; flex-direction:column;
+    flex-shrink:0;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; padding:4px 8px 26px; }
+  .brand-mark{
+    width:30px; height:30px; border-radius:9px;
+    background:linear-gradient(135deg, var(--accent), #9b8ff5);
+    display:flex; align-items:center; justify-content:center;
+    color:white; font-size:15px;
+  }
+  .brand-name{ font-weight:700; font-size:16px; letter-spacing:-0.01em; }
+
+  .nav{ display:flex; flex-direction:column; gap:2px; }
+  .nav-item{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 10px; border-radius:8px;
+    font-size:13.5px; font-weight:500; color:var(--text-2);
+    cursor:pointer; text-decoration:none;
+  }
+  .nav-item:hover{ background:#f7f7fb; color:var(--text); }
+  .nav-item.primary{
+    background:var(--accent-light); color:var(--accent-dark);
+    font-weight:600;
+  }
+  .nav-item .ic{ width:16px; text-align:center; opacity:0.85; font-size:13px; }
+
+  .sidebar-foot{ margin-top:auto; }
+  .tagline-card{
+    background:#faf9ff; border:1px solid var(--border);
+    border-radius:12px; padding:14px; margin-bottom:14px;
+  }
+  .tagline-card .clock-ic{ font-size:16px; margin-bottom:8px; display:block; }
+  .tagline-card h4{ margin:0 0 6px; font-size:13.5px; font-weight:700; }
+  .tagline-card p{ margin:0; font-size:12px; color:var(--text-2); line-height:1.5; }
+  .user-row{ display:flex; align-items:center; gap:9px; padding:8px; }
+  .avatar{
+    width:26px; height:26px; border-radius:50%; background:var(--accent);
+    color:white; font-size:11px; font-weight:700;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .user-row span{ font-size:13px; font-weight:500; }
+
+  /* ---------- Main ---------- */
+  .main{ flex:1; padding:40px 48px 60px; max-width:1200px; }
+  .eyebrow{
+    font-size:11px; font-weight:700; letter-spacing:0.12em;
+    color:var(--accent); text-transform:uppercase; margin:0 0 10px;
+  }
+  h1{ font-size:32px; font-weight:800; letter-spacing:-0.02em; margin:0 0 8px; }
+  .sub{ color:var(--text-2); font-size:14.5px; margin:0 0 28px; }
+
+  .content{ display:flex; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .builder-card{
+    flex:1 1 560px; min-width:320px;
+    background:var(--card); border:1px solid var(--border);
+    border-radius:16px; overflow:hidden;
+  }
+  .output-card{
+    width:340px; flex-shrink:0;
+    background:var(--card); border:1px solid var(--border);
+    border-radius:16px; padding:22px;
+  }
+  @media (max-width:900px){ .output-card{ width:100%; } }
+
+  /* tabs */
+  .tabs{ display:flex; gap:4px; padding:14px 16px 0; border-bottom:1px solid var(--border); }
+  .tab{
+    padding:10px 16px; font-size:13.5px; font-weight:600;
+    color:var(--text-2); cursor:pointer; border-radius:8px 8px 0 0;
+    border:1px solid transparent; border-bottom:none;
+    position:relative; top:1px;
+  }
+  .tab.active{ color:var(--text); background:var(--card); border-color:var(--border); }
+
+  .builder-body{ padding:26px; }
+  .section-label{ font-size:13px; font-weight:700; margin:0 0 16px; }
+
+  .time-grid{ display:grid; grid-template-columns:230px 1fr; gap:30px; margin-bottom:28px; }
+  @media (max-width:620px){ .time-grid{ grid-template-columns:1fr; } }
+
+  /* clock */
+  .clock-wrap{ display:flex; flex-direction:column; align-items:center; }
+  svg.clock{ width:220px; height:220px; }
+  .clock-num{ font-size:12px; fill:var(--text-3); font-family:'Inter',sans-serif; font-weight:600; }
+  .clock-face{ fill:#fbfbfd; stroke:var(--border); stroke-width:1.5; }
+  .hand{ stroke:var(--accent); stroke-linecap:round; }
+  .hand.hour{ stroke-width:4; }
+  .hand.minute{ stroke-width:2.5; opacity:0.55; }
+  .hand-center{ fill:var(--accent); }
+  .digital{ text-align:center; margin-top:14px; }
+  .digital .t{ font-size:22px; font-weight:800; letter-spacing:-0.01em; }
+  .digital .ampm{
+    font-size:11px; font-weight:700; color:var(--accent);
+    background:var(--accent-light); padding:2px 7px; border-radius:6px;
+    margin-left:6px; vertical-align:middle;
+  }
+  .fmt-toggle{ display:flex; align-items:center; gap:8px; margin-top:16px; font-size:12.5px; color:var(--text-2); }
+  .switch{ width:34px; height:19px; border-radius:20px; background:#e3e3ec; position:relative; cursor:pointer; transition:background .15s; }
+  .switch.on{ background:var(--accent); }
+  .switch::after{
+    content:''; position:absolute; top:2px; left:2px; width:15px; height:15px;
+    border-radius:50%; background:white; transition:transform .15s;
+    box-shadow:0 1px 2px rgba(0,0,0,0.2);
+  }
+  .switch.on::after{ transform:translateX(15px); }
+
+  /* hour/minute fields */
+  .hm-field{ margin-bottom:22px; }
+  .hm-field:last-child{ margin-bottom:0; }
+  .hm-label{ font-size:12.5px; font-weight:700; color:var(--text-2); margin-bottom:8px; text-transform:uppercase; letter-spacing:0.05em; }
+  .hm-seg{ display:flex; background:#f2f2f7; border-radius:9px; padding:3px; margin-bottom:10px; }
+  .hm-seg button{
+    flex:1; border:none; background:transparent; padding:8px 10px;
+    font-size:13px; font-weight:600; color:var(--text-2); border-radius:7px; cursor:pointer;
+  }
+  .hm-seg button.active{ background:var(--card); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,0.08); }
+  select, input[type=number], input[type=date]{
+    width:100%; font-family:'Inter',sans-serif; font-size:13.5px; font-weight:500;
+    background:#fbfbfd; color:var(--text); border:1px solid var(--border);
+    border-radius:9px; padding:10px 12px;
+  }
+  select:focus-visible, input:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  .n-row{ display:flex; align-items:center; gap:10px; }
+  .n-row input[type=number]{ width:70px; flex:none; }
+  .n-row span{ font-size:13px; color:var(--text-2); }
+
+  /* repeat */
+  .repeat-block{ border-top:1px solid var(--border); padding-top:24px; }
+  .pill-row{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .pill{
+    padding:9px 15px; border-radius:9px; border:1px solid var(--border);
+    background:#fbfbfd; font-size:13px; font-weight:600; color:var(--text-2); cursor:pointer;
+  }
+  .pill.active{ background:var(--accent-light); border-color:var(--accent); color:var(--accent-dark); }
+  .sub-panel{
+    background:#fbfbfd; border:1px solid var(--border); border-radius:10px;
+    padding:16px; margin-top:4px;
+  }
+  .weekday-pick{ display:flex; gap:6px; flex-wrap:wrap; }
+  .weekday-pick button{
+    width:38px; height:34px; border-radius:8px; border:1px solid var(--border);
+    background:var(--card); color:var(--text-2); font-size:12px; font-weight:600; cursor:pointer;
+  }
+  .weekday-pick button.active{ background:var(--accent); border-color:var(--accent); color:white; }
+  .hint{ font-size:12px; color:var(--text-3); margin-top:8px; line-height:1.5; }
+
+  .foot-row{ display:flex; align-items:center; gap:18px; padding:22px 26px; border-top:1px solid var(--border); }
+  .btn-primary{
+    flex:1; background:var(--accent); color:white; border:none;
+    padding:13px 20px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer;
+  }
+  .btn-primary:hover{ background:var(--accent-dark); }
+  .btn-ghost{
+    background:none; border:none; color:var(--text-2); font-size:13.5px; font-weight:600; cursor:pointer;
+  }
+  .btn-ghost:hover{ color:var(--accent); }
+
+  /* live output */
+  .lo-top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .lo-eyebrow{ font-size:10.5px; font-weight:700; letter-spacing:0.1em; color:var(--text-3); text-transform:uppercase; }
+  .badge{ font-size:11px; font-weight:700; background:var(--green-bg); color:var(--green); padding:3px 9px; border-radius:20px; }
+  .lo-title{ font-size:18px; font-weight:800; margin:2px 0 20px; }
+
+  .lo-label{ font-size:11.5px; font-weight:600; color:var(--text-3); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:6px; }
+  .runs-text{ font-size:15.5px; font-weight:700; margin-bottom:18px; }
+
+  .cron-box{
+    background:var(--dark-box); border-radius:10px; padding:12px 14px;
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:20px;
+  }
+  .cron-box code{ color:#e3e3f5; font-family:'JetBrains Mono',monospace; font-size:14.5px; font-weight:600; letter-spacing:0.02em; }
+  .copy-ic{ background:none; border:none; color:#9d9fc0; cursor:pointer; font-size:14px; padding:4px; }
+  .copy-ic:hover{ color:white; }
+
+  .next-run-big{ font-size:15.5px; font-weight:700; margin-bottom:2px; }
+  .tz-note{ font-size:12px; color:var(--text-3); margin-bottom:16px; }
+
+  .nr-list{ list-style:none; margin:0 0 18px; padding:0; }
+  .nr-item{ display:flex; align-items:center; gap:10px; padding:8px 0; font-size:13px; }
+  .nr-num{
+    width:20px; height:20px; border-radius:50%; background:var(--accent-light); color:var(--accent-dark);
+    font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+
+  .tip{ display:flex; gap:9px; background:#faf9ff; border:1px solid var(--border); border-radius:10px; padding:12px 14px; }
+  .tip .ic{ color:var(--accent); font-size:14px; margin-top:1px; }
+  .tip b{ display:block; font-size:12.5px; margin-bottom:3px; }
+  .tip p{ margin:0; font-size:12px; color:var(--text-2); line-height:1.5; }
+
+  .once-note{ font-size:12px; color:#b8863b; background:#fdf6ea; border:1px solid #f0e0bd; border-radius:8px; padding:10px 12px; margin-top:10px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">◷</div>
+      <div class="brand-name">Cronify</div>
+    </div>
+    <div class="nav">
+      <div class="nav-item primary"><span class="ic">＋</span> Create schedule</div>
+      <div class="nav-item"><span class="ic">▤</span> Schedules</div>
+      <div class="nav-item"><span class="ic">✦</span> Presets</div>
+      <div class="nav-item"><span class="ic">↺</span> History</div>
+    </div>
+    <div class="sidebar-foot">
+      <div class="tagline-card">
+        <span class="clock-ic">◷</span>
+        <h4>Cron, without the guessing.</h4>
+        <p>Build and verify recurring schedules visually.</p>
+      </div>
+      <div class="user-row">
+        <div class="avatar" id="userAvatar">Y</div>
+        <span>You</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <p class="eyebrow">Visual Scheduler</p>
+    <h1>Create a schedule</h1>
+    <p class="sub">Set the time, choose a rhythm, copy the cron expression.</p>
+
+    <div class="content">
+
+      <!-- Builder -->
+      <div class="builder-card">
+        <div class="tabs">
+          <div class="tab active" data-tab="visual">Visual builder</div>
+          <div class="tab" data-tab="raw">Cron expression</div>
+        </div>
+
+        <div class="builder-body" id="visualTab">
+          <p class="section-label">Time</p>
+          <div class="time-grid">
+
+            <div class="clock-wrap">
+              <svg class="clock" viewBox="0 0 220 220">
+                <circle class="clock-face" cx="110" cy="110" r="100"></circle>
+                <g id="clockNums"></g>
+                <line id="hourHand" class="hand hour" x1="110" y1="110" x2="110" y2="70"></line>
+                <line id="minuteHand" class="hand minute" x1="110" y1="110" x2="110" y2="45"></line>
+                <circle class="hand-center" cx="110" cy="110" r="4.5"></circle>
+              </svg>
+              <div class="digital"><span class="t" id="digitalTime">10:30</span><span class="ampm" id="digitalAmPm">AM</span></div>
+              <div class="fmt-toggle">
+                <span>24-hour format</span>
+                <div class="switch" id="fmtSwitch"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="hm-field">
+                <div class="hm-label">Hour</div>
+                <div class="hm-seg" id="hourSeg">
+                  <button data-mode="every">Every hour</button>
+                  <button data-mode="at" class="active">At</button>
+                </div>
+                <select id="hourSelect"></select>
+              </div>
+
+              <div class="hm-field">
+                <div class="hm-label">Minute</div>
+                <div class="hm-seg" id="minSeg">
+                  <button data-mode="every">Every N min</button>
+                  <button data-mode="at" class="active">At</button>
+                </div>
+                <div id="minEveryRow" class="n-row hidden" style="display:none;">
+                  <input type="number" id="minN" value="1" min="1" max="59">
+                  <span>minute(s)</span>
+                </div>
+                <select id="minSelect"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="repeat-block">
+            <p class="section-label">Repeat</p>
+            <div class="pill-row" id="repeatPills">
+              <div class="pill active" data-r="day">Every day</div>
+              <div class="pill" data-r="weekdays">Weekdays</div>
+              <div class="pill" data-r="weekends">Weekends</div>
+              <div class="pill" data-r="monday">Every Monday</div>
+              <div class="pill" data-r="custom">Custom days</div>
+              <div class="pill" data-r="monthly">Monthly</div>
+              <div class="pill" data-r="once">Once</div>
+            </div>
+
+            <div class="sub-panel hidden" id="customPanel">
+              <div class="weekday-pick" id="weekdayPick">
+                <button data-d="0">Sun</button>
+                <button data-d="1" class="active">Mon</button>
+                <button data-d="2" class="active">Tue</button>
+                <button data-d="3" class="active">Wed</button>
+                <button data-d="4" class="active">Thu</button>
+                <button data-d="5" class="active">Fri</button>
+                <button data-d="6">Sat</button>
+              </div>
+            </div>
+
+            <div class="sub-panel hidden" id="monthlyPanel">
+              <div class="hm-label">Day of month</div>
+              <input type="number" id="domInput" value="1" min="1" max="31" style="max-width:120px;">
+            </div>
+
+            <div class="sub-panel hidden" id="oncePanel">
+              <div class="hm-label">Date</div>
+              <input type="date" id="onceDate" style="max-width:200px;">
+              <div class="once-note">Heads up — cron can't truly "run once." This line will fire every year on this date. For a real one-off, use <code>at</code> or a systemd oneshot timer.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="builder-body hidden" id="rawTab">
+          <p class="section-label">Raw cron expression</p>
+          <textarea readonly id="rawTextarea" style="width:100%; height:90px; font-family:'JetBrains Mono',monospace; font-size:14px; background:#fbfbfd; border:1px solid var(--border); border-radius:10px; padding:14px; resize:none; color:var(--text);"></textarea>
+          <p class="hint">This reflects the visual builder — switch back to Visual builder to change it.</p>
+        </div>
+
+        <div class="foot-row">
+          <button class="btn-primary" id="copyMainBtn">Copy cron expression</button>
+          <button class="btn-ghost" id="previewBtn">Preview next runs</button>
+        </div>
+      </div>
+
+      <!-- Live output -->
+      <div class="output-card" id="liveOutput">
+        <div class="lo-top">
+          <span class="lo-eyebrow">Live output</span>
+          <span class="badge">Valid</span>
+        </div>
+        <p class="lo-title">Schedule summary</p>
+
+        <div class="lo-label">Runs</div>
+        <div class="runs-text" id="runsText">Every day at 10:30 AM</div>
+
+        <div class="lo-label">Cron expression</div>
+        <div class="cron-box">
+          <code id="cronCode">30 10 * * *</code>
+          <button class="copy-ic" id="copyIconBtn" title="Copy">⧉</button>
+        </div>
+
+        <div class="lo-label">Next run</div>
+        <div class="next-run-big" id="nextRunBig">Tomorrow at 10:30 AM</div>
+        <div class="tz-note" id="tzNote">Local time</div>
+
+        <ol class="nr-list" id="nrList"></ol>
+
+        <div class="tip">
+          <span class="ic">✦</span>
+          <div>
+            <b>Tip</b>
+            <p>Use presets for common patterns like every 15 minutes or the first day of every month.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="cron-lib.js"></script>
+<script>
+const state = {
+  hourMode:'at', hour:10,
+  minMode:'at', min:30, minN:1,
+  fmt24:false,
+  repeat:'day',
+  customDays:[1,2,3,4,5],
+  dom:1,
+  onceDate:''
+};
+
+const dowShort = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const monShort = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const { pad, ordinal, buildCronFields, cronString, computeNextRuns } = CronLib;
+
+/* ---------- populate selects ---------- */
+function populateHourSelect(){
+  const sel = document.getElementById('hourSelect');
+  sel.innerHTML = '';
+  for(let h=0; h<24; h++){
+    const opt = document.createElement('option');
+    opt.value = h;
+    if(state.fmt24){ opt.textContent = pad(h) + ':00'; }
+    else {
+      const ampm = h < 12 ? 'AM' : 'PM';
+      let h12 = h % 12; if(h12===0) h12=12;
+      opt.textContent = `${h12}:00 ${ampm}`;
+    }
+    sel.appendChild(opt);
+  }
+  sel.value = state.hour;
+}
+function populateMinSelect(){
+  const sel = document.getElementById('minSelect');
+  sel.innerHTML = '';
+  for(let m=0; m<60; m++){
+    const opt = document.createElement('option');
+    opt.value = m; opt.textContent = ':' + pad(m);
+    sel.appendChild(opt);
+  }
+  sel.value = state.min;
+}
+
+/* ---------- clock ---------- */
+function drawClockNums(){
+  const g = document.getElementById('clockNums');
+  g.innerHTML = '';
+  for(let i=1;i<=12;i++){
+    const angle = (i/12)*360;
+    const a = (angle-90)*Math.PI/180;
+    const x = 110 + 78*Math.cos(a), y = 110 + 78*Math.sin(a);
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',x); t.setAttribute('y',y+4);
+    t.setAttribute('text-anchor','middle');
+    t.setAttribute('class','clock-num');
+    t.textContent = i;
+    g.appendChild(t);
+  }
+}
+function updateClock(){
+  const h = state.hourMode==='at' ? state.hour : new Date().getHours();
+  const m = state.minMode==='at' ? state.min : 0;
+  const hourAngle = ((h%12)/12)*360 + (m/60)*30;
+  const minAngle = (m/60)*360;
+  const hp = polar(110,110,55,hourAngle), mp = polar(110,110,80,minAngle);
+  document.getElementById('hourHand').setAttribute('x2',hp.x);
+  document.getElementById('hourHand').setAttribute('y2',hp.y);
+  document.getElementById('minuteHand').setAttribute('x2',mp.x);
+  document.getElementById('minuteHand').setAttribute('y2',mp.y);
+
+  let h12 = h % 12; if(h12===0) h12=12;
+  document.getElementById('digitalTime').textContent = state.fmt24 ? `${pad(h)}:${pad(m)}` : `${h12}:${pad(m)}`;
+  document.getElementById('digitalAmPm').style.display = state.fmt24 ? 'none' : 'inline-block';
+  document.getElementById('digitalAmPm').textContent = h < 12 ? 'AM' : 'PM';
+}
+function polar(cx,cy,r,angleDeg){
+  const a = (angleDeg-90)*Math.PI/180;
+  return { x: cx + r*Math.cos(a), y: cy + r*Math.sin(a) };
+}
+
+/* ---------- cron build ---------- */
+function fieldsFromState(){
+  return buildCronFields(state);
+}
+
+function plainEnglish(f){
+  const timePart = state.minMode==='every' && state.repeat!=='once'
+    ? (state.hourMode==='every'
+        ? `every ${state.minN<=1?'minute':state.minN+' minutes'}`
+        : `every ${state.minN<=1?'minute':state.minN+' minutes'} past ${hourLabel(state.hour)}`)
+    : (state.hourMode==='every'
+        ? `at :${pad(state.min)} every hour`
+        : `at ${hourLabel(state.hour)}:${pad(state.min)}`);
+
+  let when = '';
+  switch(state.repeat){
+    case 'day': when = 'Every day'; break;
+    case 'weekdays': when = 'Every weekday'; break;
+    case 'weekends': when = 'Every weekend'; break;
+    case 'monday': when = 'Every Monday'; break;
+    case 'custom': {
+      const days = [...state.customDays].sort();
+      when = days.length===7 ? 'Every day' : (days.length ? days.map(d=>dowShort[d]).join(', ') : 'Select days');
+      break;
+    }
+    case 'monthly': when = `On the ${state.dom}${ordinal(state.dom)} of every month`; break;
+    case 'once': {
+      if(state.onceDate){
+        const d = new Date(state.onceDate + 'T00:00:00');
+        when = `Once, on ${monShort[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+      } else when = 'Pick a date';
+      break;
+    }
+  }
+  if(state.repeat === 'once'){
+    return `${when} at ${hourLabel(state.hour)}:${pad(state.min)}`;
+  }
+  return `${when} ${timePart}`;
+}
+function hourLabel(h){
+  if(state.fmt24) return pad(h)+':00'.slice(0,0) || pad(h);
+  let h12 = h % 12; if(h12===0) h12=12;
+  return `${h12}:00`.replace(':00','') + (state.fmt24?'':'') ;
+}
+// simpler hour label helper (12h with am/pm, or 24h)
+function hourLabelClean(h,m){
+  if(state.fmt24) return `${pad(h)}:${pad(m)}`;
+  let h12 = h % 12; if(h12===0) h12=12;
+  const ampm = h<12?'AM':'PM';
+  return `${h12}:${pad(m)} ${ampm}`;
+}
+
+/* ---------- next runs (generic simulator, lives in cron-lib.js) ---------- */
+function getNextRuns(count){
+  const f = fieldsFromState();
+  return computeNextRuns(f, count, new Date(), state.repeat, state.onceDate, state.hour, state.min);
+}
+function relLabel(d){
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate()+1);
+  const isTomorrow = d.toDateString() === tomorrow.toDateString();
+  if(sameDay) return `Today, ${hourLabelClean(d.getHours(), d.getMinutes())}`;
+  if(isTomorrow) return `Tomorrow, ${hourLabelClean(d.getHours(), d.getMinutes())}`;
+  const diffDays = Math.round((d - now)/86400000);
+  if(diffDays < 7) return `${dowFull(d.getDay())}, ${hourLabelClean(d.getHours(), d.getMinutes())}`;
+  return `${monShort[d.getMonth()]} ${d.getDate()}, ${hourLabelClean(d.getHours(), d.getMinutes())}`;
+}
+function dowFull(i){ return ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]; }
+
+/* ---------- render ---------- */
+function render(){
+  populateHourSelect();
+  populateMinSelect();
+  drawClockNums();
+  updateClock();
+
+  const f = fieldsFromState();
+  const cron = cronString(f);
+  document.getElementById('cronCode').textContent = cron;
+  document.getElementById('rawTextarea').value = cron;
+  document.getElementById('runsText').textContent = plainEnglish(f);
+
+  const runs = getNextRuns(3);
+  const nrList = document.getElementById('nrList');
+  nrList.innerHTML = '';
+  if(runs.length === 0){
+    document.getElementById('nextRunBig').textContent = state.repeat==='once' ? 'Pick a date' : '—';
+    document.getElementById('tzNote').textContent = '';
+  } else {
+    document.getElementById('nextRunBig').textContent = relLabel(runs[0]);
+    try{
+      document.getElementById('tzNote').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }catch(e){ document.getElementById('tzNote').textContent = 'Local time'; }
+    runs.forEach((d,i)=>{
+      const li = document.createElement('li');
+      li.className = 'nr-item';
+      li.innerHTML = `<span class="nr-num">${i+1}</span><span>${relLabel(d)}</span>`;
+      nrList.appendChild(li);
+    });
+  }
+}
+
+/* ---------- wiring ---------- */
+document.getElementById('hourSeg').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  state.hourMode = btn.dataset.mode;
+  document.querySelectorAll('#hourSeg button').forEach(b=>b.classList.toggle('active', b===btn));
+  document.getElementById('hourSelect').style.display = state.hourMode==='at' ? '' : 'none';
+  render();
+});
+document.getElementById('minSeg').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  state.minMode = btn.dataset.mode;
+  document.querySelectorAll('#minSeg button').forEach(b=>b.classList.toggle('active', b===btn));
+  document.getElementById('minEveryRow').style.display = state.minMode==='every' ? 'flex' : 'none';
+  document.getElementById('minSelect').style.display = state.minMode==='at' ? '' : 'none';
+  render();
+});
+document.getElementById('hourSelect').addEventListener('change', e=>{ state.hour = parseInt(e.target.value,10); render(); });
+document.getElementById('minSelect').addEventListener('change', e=>{ state.min = parseInt(e.target.value,10); render(); });
+document.getElementById('minN').addEventListener('input', e=>{
+  let v = parseInt(e.target.value,10); if(isNaN(v)) v=1;
+  v = Math.max(1, Math.min(59, v));
+  state.minN = v; render();
+});
+document.getElementById('domInput').addEventListener('input', e=>{
+  let v = parseInt(e.target.value,10); if(isNaN(v)) v=1;
+  v = Math.max(1, Math.min(31, v));
+  state.dom = v; render();
+});
+document.getElementById('onceDate').addEventListener('input', e=>{ state.onceDate = e.target.value; render(); });
+
+document.getElementById('fmtSwitch').addEventListener('click', ()=>{
+  state.fmt24 = !state.fmt24;
+  document.getElementById('fmtSwitch').classList.toggle('on', state.fmt24);
+  render();
+});
+
+document.getElementById('repeatPills').addEventListener('click', e=>{
+  const pill = e.target.closest('.pill'); if(!pill) return;
+  state.repeat = pill.dataset.r;
+  document.querySelectorAll('#repeatPills .pill').forEach(p=>p.classList.toggle('active', p===pill));
+  document.getElementById('customPanel').classList.toggle('hidden', state.repeat!=='custom');
+  document.getElementById('monthlyPanel').classList.toggle('hidden', state.repeat!=='monthly');
+  document.getElementById('oncePanel').classList.toggle('hidden', state.repeat!=='once');
+  if(state.repeat === 'once'){
+    state.hourMode='at'; state.minMode='at';
+    document.querySelectorAll('#hourSeg button').forEach(b=>b.classList.toggle('active', b.dataset.mode==='at'));
+    document.querySelectorAll('#minSeg button').forEach(b=>b.classList.toggle('active', b.dataset.mode==='at'));
+    document.getElementById('hourSelect').style.display='';
+    document.getElementById('minSelect').style.display='';
+    document.getElementById('minEveryRow').style.display='none';
+  }
+  render();
+});
+document.getElementById('weekdayPick').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  const d = parseInt(btn.dataset.d,10);
+  const idx = state.customDays.indexOf(d);
+  if(idx>=0) state.customDays.splice(idx,1); else state.customDays.push(d);
+  btn.classList.toggle('active');
+  render();
+});
+
+document.querySelectorAll('.tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t===tab));
+    document.getElementById('visualTab').classList.toggle('hidden', tab.dataset.tab!=='visual');
+    document.getElementById('rawTab').classList.toggle('hidden', tab.dataset.tab!=='raw');
+  });
+});
+
+function doCopy(){
+  navigator.clipboard.writeText(cronString(fieldsFromState()));
+}
+document.getElementById('copyMainBtn').addEventListener('click', ()=>{
+  doCopy();
+  const b = document.getElementById('copyMainBtn'); const orig = b.textContent;
+  b.textContent = 'Copied!'; setTimeout(()=>b.textContent=orig, 1200);
+});
+document.getElementById('copyIconBtn').addEventListener('click', doCopy);
+document.getElementById('previewBtn').addEventListener('click', ()=>{
+  document.getElementById('liveOutput').scrollIntoView({behavior:'smooth', block:'center'});
+});
+
+document.getElementById('minEveryRow').style.display = 'none';
+
+/* init */
+(function(){
+  const d = new Date(); d.setDate(d.getDate()+3);
+  document.getElementById('onceDate').value = d.toISOString().slice(0,10);
+  state.onceDate = document.getElementById('onceDate').value;
+  render();
+})();
+</script>
+</body>
+</html>

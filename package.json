@@ -1,0 +1,12 @@
+{
+  "name": "cronify",
+  "version": "1.0.0",
+  "description": "Visual cron builder — pick a time and a repeat pattern, get the cron expression.",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/cron-lib.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
